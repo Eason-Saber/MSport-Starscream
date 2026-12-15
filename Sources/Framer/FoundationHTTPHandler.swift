@@ -57,6 +57,11 @@ public class FoundationHTTPHandler: HTTPHandler {
         } else {
             buffer.append(data)
         }
+        if buffer.count > HTTPWSHeader.maxUpgradeBufferSize {
+            buffer = Data()
+            delegate?.didReceiveHTTP(event: .failure(HTTPUpgradeError.headerTooLarge))
+            return offset
+        }
         if parseContent(data: buffer) {
             buffer = Data()
         }
@@ -65,11 +70,14 @@ public class FoundationHTTPHandler: HTTPHandler {
     
     //returns true when the buffer should be cleared
     func parseContent(data: Data) -> Bool {
-        var pointer = [UInt8]()
-        data.withUnsafeBytes { pointer.append(contentsOf: $0) }
-
         let response = CFHTTPMessageCreateEmpty(kCFAllocatorDefault, false).takeRetainedValue()
-        if !CFHTTPMessageAppendBytes(response, pointer, data.count) {
+        let appended = data.withUnsafeBytes { rawBuffer -> Bool in
+            guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress else {
+                return false
+            }
+            return CFHTTPMessageAppendBytes(response, base, data.count)
+        }
+        if !appended {
             return false //not enough data, wait for more
         }
         if !CFHTTPMessageIsHeaderComplete(response) {
@@ -101,6 +109,10 @@ public class FoundationHTTPHandler: HTTPHandler {
     
     public func register(delegate: HTTPHandlerDelegate) {
         self.delegate = delegate
+    }
+    
+    public func resetBuffer() {
+        buffer = Data()
     }
     
     private func findEndOfHTTP(data: Data) -> Int {

@@ -77,6 +77,7 @@ FrameCollectorDelegate, HTTPHandlerDelegate {
         framer.register(delegate: self)
         httpHandler.register(delegate: self)
         frameHandler.delegate = self
+        httpHandler.resetBuffer()
         guard let url = request.url else {
             return
         }
@@ -101,7 +102,7 @@ FrameCollectorDelegate, HTTPHandlerDelegate {
         mutex.wait()
         isConnecting = false
         mutex.signal()
-        
+        httpHandler.resetBuffer()
         transport.disconnect()
     }
     
@@ -259,6 +260,7 @@ FrameCollectorDelegate, HTTPHandlerDelegate {
         canSend = false
         didUpgrade = false
         mutex.signal()
+        httpHandler.resetBuffer()
     }
     
     

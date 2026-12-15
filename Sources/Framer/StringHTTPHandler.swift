@@ -71,11 +71,18 @@ public class StringHTTPHandler: HTTPHandler {
         let offset = findEndOfHTTP(data: data)
         if offset > 0 {
             buffer.append(data.subdata(in: 0..<offset))
+        } else {
+            buffer.append(data)
+        }
+        if buffer.count > HTTPWSHeader.maxUpgradeBufferSize {
+            buffer = Data()
+            delegate?.didReceiveHTTP(event: .failure(HTTPUpgradeError.headerTooLarge))
+            return offset
+        }
+        if offset > 0 {
             if parseContent(data: buffer) {
                 buffer = Data()
             }
-        } else {
-            buffer.append(data)
         }
         return offset
     }
@@ -120,6 +127,10 @@ public class StringHTTPHandler: HTTPHandler {
     
     public func register(delegate: HTTPHandlerDelegate) {
         self.delegate = delegate
+    }
+    
+    public func resetBuffer() {
+        buffer = Data()
     }
     
     private func findEndOfHTTP(data: Data) -> Int {

@@ -25,6 +25,8 @@ import Foundation
 public enum HTTPUpgradeError: Error {
     case notAnUpgrade(Int, [String: String])
     case invalidData
+    /// Opening handshake headers exceeded `HTTPWSHeader.maxUpgradeBufferSize`
+    case headerTooLarge
 }
 
 public struct HTTPWSHeader {
@@ -42,6 +44,8 @@ public struct HTTPWSHeader {
     static let acceptName         = "Sec-WebSocket-Accept"
     static let switchProtocolCode = 101
     static let defaultSSLSchemes  = ["wss", "https"]
+    /// Cap for HTTP upgrade response buffering (aligned with Starscream #1070 intent)
+    static let maxUpgradeBufferSize = 64 * 1024
     
     /// Creates a new URLRequest based off the source URLRequest.
     /// - Parameter request: the request to "upgrade" the WebSocket request by adding headers.
@@ -104,6 +108,12 @@ public protocol HTTPHandler {
     func register(delegate: HTTPHandlerDelegate)
     func convert(request: URLRequest) -> Data
     func parse(data: Data) -> Int
+    /// Clear any buffered upgrade bytes (e.g. on reconnect / disconnect).
+    func resetBuffer()
+}
+
+public extension HTTPHandler {
+    func resetBuffer() {}
 }
 
 public protocol HTTPServerDelegate: AnyObject {
